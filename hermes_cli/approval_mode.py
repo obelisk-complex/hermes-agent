@@ -57,8 +57,6 @@ def _get_auto_approve_tags() -> frozenset:
 
 def _get_auto_approve_mode() -> str:
     """Read ``approvals.auto_approve`` mode (ported from tools.approval_context)."""
-    import logging
-    logger = logging.getLogger(__name__)
     try:
         from hermes_cli.config import load_config
         value = (load_config().get("approvals") or {}).get("auto_approve", "legacy")
