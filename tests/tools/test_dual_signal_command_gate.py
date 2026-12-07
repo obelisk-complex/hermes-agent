@@ -18,7 +18,7 @@ from unittest.mock import patch
 import pytest
 
 # tools.approval owns the session state and the guard entry points; the config readers live in
-# tools.approval_context and the guardian LLM call in tools.approval_smart. Patch each name on
+# approval.context and the guardian LLM call in approval.smart. Patch each name on
 # the module that DEFINES it — both are resolved as module globals at call time, so a patch
 # there reaches every consumer, including the ones tools.approval calls through.
 import approval.gate as approval_module
@@ -33,7 +33,7 @@ from approval.gate import (
     session_has_open_human_decision,
     submit_pending,
 )
-from tools.approval_context import set_current_session_key
+from approval.context import set_current_session_key
 
 
 @pytest.fixture(autouse=True)

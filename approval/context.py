@@ -439,3 +439,65 @@ def _get_approval_transport_config() -> tuple[str, str | None]:
         # prompt on a built-in surface the operator may not be watching.
         return "config-error", None
     return selected or "builtin", "builtin" if fallback == "builtin" else None
+
+# --- Fork: dual-signal config helpers (ported from tools/approval_context.py) ---
+
+_auto_approve_tags_warned: set = set()
+_last_known_good_auto_approve = None
+
+
+def _get_approval_config() -> dict:
+    """Read the approvals config section."""
+    from hermes_cli.config import load_config
+    return load_config().get("approvals") or {}
+
+
+def _normalize_auto_approve(value) -> str:
+    """Normalise approvals.auto_approve values to legacy/dual_signal/off."""
+    if value is True:
+        return "dual_signal"
+    if value is False:
+        return "off"
+    if isinstance(value, str):
+        v = value.strip().lower()
+        if v in ("legacy", "dual_signal", "dual-signal", "off"):
+            return "dual_signal" if v == "dual-signal" else v
+    return "legacy"
+
+
+def _get_auto_approve_mode() -> str:
+    """Read approvals.auto_approve mode (fork, ported)."""
+    global _last_known_good_auto_approve
+    try:
+        resolved = _normalize_auto_approve(_get_approval_config().get("auto_approve", "legacy"))
+        _last_known_good_auto_approve = resolved
+        return resolved
+    except Exception:
+        return _last_known_good_auto_approve or "legacy"
+
+
+def _get_auto_approve_tags() -> frozenset:
+    """Read approvals.auto_approve_tags as a validated frozenset (fork, ported)."""
+    import logging
+    logger = logging.getLogger(__name__)
+    try:
+        config = _get_approval_config()
+        from tools.action_tags import CONFIGURABLE_TAGS
+        value = config.get("auto_approve_tags", [])
+        if not isinstance(value, list):
+            return frozenset()
+        kept = [e for e in value if isinstance(e, str) and e in CONFIGURABLE_TAGS]
+        return frozenset(kept)
+    except Exception as exc:
+        logger.warning("Failed to read approvals.auto_approve_tags: %s", exc)
+        return frozenset()
+
+
+def _get_auto_approve_enabled_by() -> str:
+    """Attribution for the audit line."""
+    try:
+        value = _get_approval_config().get("auto_approve_enabled_by", "") or ""
+        return value if isinstance(value, str) else ""
+    except Exception:
+        return ""
+

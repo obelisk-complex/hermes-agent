@@ -17,6 +17,7 @@ import importlib
 import logging
 import os
 import threading
+from time import monotonic
 from typing import Any, Iterable, Optional
 
 from utils import env_var_enabled, is_truthy_value
@@ -1042,8 +1043,28 @@ def _smart_gate(spec: _GateSpec, command: str, description: str, pattern_key: st
     counts toward the denial breaker even when an owner may override it. ESCALATE follows the
     normal, potentially persistent manual behavior.
     """
-    verdict = _smart_verdict(command, description, pattern_key, pattern_keys, session_key)
+    def _decide(verdict: str):
+        # Dual-signal gate (fork): runs between guardian verdict and post hook.
+        if verdict != "approve":
+            return None
+        from tools.auto_approval import evaluate_dual_signal
+        from hermes_cli.approval_mode import _get_auto_approve_mode, _get_auto_approve_tags
+        return evaluate_dual_signal(
+            tags=_resolve_tags_from_command(command),
+            author_verdict=True,
+            mode=_get_auto_approve_mode(),
+            enabled_tags=_get_auto_approve_tags(),
+            manual_gate_open=session_has_open_human_decision(session_key),
+            enabled_by="",
+        )
+
+    verdict, decision = _smart_verdict(command, description, pattern_key, pattern_keys,
+                                       session_key, decide=_decide)
     if verdict == "approve":
+        if decision is not None and not decision.auto_approved:
+            logger.debug("Smart approval denied by dual-signal gate: reason=%s",
+                         getattr(decision, "reason", ""))
+            return None, False
         _reset_denials(session_key)
         logger.debug(spec.smart_log.format(command=command[:60], description=description, session_key=session_key))
         return {"approved": True, "message": None, "smart_approved": True, "description": description}, False
@@ -1631,3 +1652,92 @@ def check_execute_code_guard(code: str, env_type: str, has_host_access: bool = F
 
 # Load permanent allowlist from config on module import
 load_permanent_allowlist()
+
+# --- Fork: dual-signal gate supporting functions (ported from tools/approval.py) ---
+
+_pending: dict = {}
+_pending_at: dict = {}
+_lock = threading.Lock()
+_manual_prompt_depth: dict = {}
+
+
+def submit_pending(session_key: str, approval: dict):
+    """Submit a pending approval for a session (fork dual-signal)."""
+    with _lock:
+        _pending.setdefault(session_key, []).append(approval)
+        _pending_at[session_key] = monotonic()
+
+
+def clear_pending(session_key: str) -> bool:
+    """Clear pending approvals for a session; True if any were cleared."""
+    with _lock:
+        had = bool(_pending.get(session_key))
+        _pending.pop(session_key, None)
+        _pending_at.pop(session_key, None)
+        _manual_prompt_depth.pop(session_key, None)
+    return had
+
+
+def session_has_open_human_decision(session_key: str) -> bool:
+    """True when a human decision is in flight for this session (head-of-line barrier)."""
+    with _lock:
+        if _pending.get(session_key):
+            return True
+        return _manual_prompt_depth.get(session_key, 0) > 0
+
+
+from contextlib import contextmanager as _contextmanager
+
+@_contextmanager
+def _manual_gate_scope(session_key: str):
+    """Count an in-flight human CLI prompt for the head-of-line barrier (T8)."""
+    if not session_key:
+        yield
+        return
+    try:
+        from tools.terminal_tool import _get_approval_callback
+        cb = _get_approval_callback()
+        if getattr(cb, "_hermes_synthetic_approval", False):
+            yield
+            return
+    except Exception:
+        pass
+    with _lock:
+        _manual_prompt_depth[session_key] = _manual_prompt_depth.get(session_key, 0) + 1
+    try:
+        yield
+    finally:
+        with _lock:
+            d = _manual_prompt_depth.get(session_key, 1) - 1
+            if d <= 0:
+                _manual_prompt_depth.pop(session_key, None)
+            else:
+                _manual_prompt_depth[session_key] = d
+
+
+def _with_action_tags(result: dict, tags: list) -> dict:
+    """Attach action tags to a gate result (fork dual-signal observability)."""
+    if tags:
+        result = dict(result)
+        result["action_tags"] = list(tags)
+    return result
+
+
+def _resolve_tags_from_command(command: str) -> list:
+    """Resolve action tags for a command via the detection patterns."""
+    try:
+        from approval.detection.patterns import _tag_for_key, detect_dangerous_command
+        result = detect_dangerous_command(command)
+        if result:
+            key = result.get("pattern_key", "")
+            tag = _tag_for_key(key) if key else None
+            return [tag] if tag else []
+    except Exception:
+        pass
+    return []
+
+
+def _observe_surface_tags(surface: str, pattern_key: str, tags: list):
+    """Observer hook for surface tags (fork dual-signal)."""
+    logger.debug("surface=%s pattern_key=%s tags=%s", surface, pattern_key, tags)
+

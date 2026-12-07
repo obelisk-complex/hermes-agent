@@ -262,6 +262,30 @@ DANGEROUS_PATTERN_TAGS: dict[str, ActionTag] = {
     # boot configuration (bcdedit /set) — system-level state mutation, no
     # more specific tag
     "modify boot configuration (bcdedit /set)": ActionTag.COMMAND_EXEC,
+    # upstream additions (2026-12-07 sync)
+    "PowerShell destructive delete (alias after pipe)": ActionTag.COMMAND_DELETE,
+    "Windows PowerShell destructive delete (later in the script)": ActionTag.COMMAND_DELETE,
+    "cloud metadata endpoint access (instance credentials)": ActionTag.NET_EGRESS,
+    "create a file in a sensitive credential/SSH/shell-rc path": ActionTag.FILE_WRITE,
+    "delete/move/wipe Hermes home or session store": ActionTag.CONFIG_WRITE,
+    "docker compose rm (container destruction)": ActionTag.COMMAND_DELETE,
+    "docker/podman container/system prune, podman system reset (deletes stopped containers and unused data)": ActionTag.COMMAND_DELETE,
+    "docker/podman rm (container destruction)": ActionTag.COMMAND_DELETE,
+    "docker/podman volume rm/prune (volume data destruction)": ActionTag.COMMAND_DELETE,
+    "dynamic shell word may expand to arbitrary program execution flag": ActionTag.COMMAND_INTERPRETER,
+    "find dynamic shell word may expand to destructive flag": ActionTag.COMMAND_INTERPRETER,
+    "link a file into a sensitive credential/SSH/shell-rc path": ActionTag.FILE_WRITE,
+    "modify Hermes session store via sqlite3": ActionTag.CONFIG_WRITE,
+    "overwrite Hermes session/credential store": ActionTag.CONFIG_WRITE,
+    "package manager uninstall": ActionTag.PKG_INSTALL,
+    "pipe a credential file into a curl/wget upload (possible exfiltration)": ActionTag.NET_EGRESS,
+    "registry value write (Set-ItemProperty / New-ItemProperty)": ActionTag.COMMAND_EXEC,
+    "registry write (reg add/import/copy/restore/load/unload)": ActionTag.COMMAND_EXEC,
+    "registry write (regedit /s silent .reg import)": ActionTag.COMMAND_EXEC,
+    "registry write (setx persistent environment variable)": ActionTag.COMMAND_EXEC,
+    "registry write (sp/ni/Set-Item/New-Item on a registry path)": ActionTag.COMMAND_EXEC,
+    "reverse shell via netcat -e/-c": ActionTag.COMMAND_EXEC,
+    "reverse shell via socat EXEC:/SYSTEM:": ActionTag.COMMAND_EXEC,
 }
 
 # Literals emitted by _execution_flag_findings / the parser-limit family

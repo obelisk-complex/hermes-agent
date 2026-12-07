@@ -439,7 +439,7 @@ class TestSkillGist:
     """
 
     def test_create_with_frontmatter_description(self):
-        from tools import write_approval as wa
+        from approval import write_approval as wa
         content = "---\ndescription: My cool skill\n---\nprint('hi')\n"
         assert (
             wa.skill_gist("create", "demo", content=content)
@@ -447,7 +447,7 @@ class TestSkillGist:
         )
 
     def test_edit_without_description_uses_size_only(self):
-        from tools import write_approval as wa
+        from approval import write_approval as wa
         content = "no frontmatter here"
         assert (
             wa.skill_gist("edit", "demo", content=content)
@@ -456,7 +456,7 @@ class TestSkillGist:
 
 
     def test_file_actions_and_unknown_fallback(self):
-        from tools import write_approval as wa
+        from approval import write_approval as wa
         assert wa.skill_gist("write_file", "demo", file_path="a.py") == "write a.py in 'demo'"
         assert wa.skill_gist("remove_file", "demo", file_path="a.py") == "remove a.py from 'demo'"
         assert wa.skill_gist("delete", "demo") == "delete skill 'demo'"
@@ -484,7 +484,7 @@ def _set_dual_signal_all_tags():
 
 
 def test_gate_off_still_allows_under_dual_signal(hermes_home):
-    from tools import write_approval as wa
+    from approval import write_approval as wa
     _set_dual_signal_all_tags()
     decision = wa.evaluate_gate(wa.MEMORY)
     assert decision.allow is True
@@ -493,7 +493,7 @@ def test_gate_off_still_allows_under_dual_signal(hermes_home):
 
 
 def test_skills_still_stage_under_dual_signal(hermes_home):
-    from tools import write_approval as wa
+    from approval import write_approval as wa
     _set_approval("skills", True)
     _set_dual_signal_all_tags()
     decision = wa.evaluate_gate(wa.SKILLS)
@@ -502,7 +502,7 @@ def test_skills_still_stage_under_dual_signal(hermes_home):
 
 
 def test_memory_background_still_stages_under_dual_signal(hermes_home, monkeypatch):
-    from tools import write_approval as wa
+    from approval import write_approval as wa
     _set_approval("memory", True)
     _set_dual_signal_all_tags()
     monkeypatch.setattr(wa, "current_origin", lambda: "background_review")
@@ -511,7 +511,7 @@ def test_memory_background_still_stages_under_dual_signal(hermes_home, monkeypat
 
 
 def test_memory_inline_deny_still_blocks_under_dual_signal(hermes_home, monkeypatch):
-    from tools import write_approval as wa
+    from approval import write_approval as wa
     _set_approval("memory", True)
     _set_dual_signal_all_tags()
     monkeypatch.setattr(wa, "current_origin", lambda: "foreground")
@@ -524,7 +524,7 @@ def test_memory_inline_deny_still_blocks_under_dual_signal(hermes_home, monkeypa
 def test_write_gate_never_calls_the_dual_signal_gate(hermes_home, monkeypatch):
     """D4 / spec line 390: no auto-approval path exists on this surface."""
     import tools.auto_approval as auto_approval_module
-    from tools import write_approval as wa
+    from approval import write_approval as wa
 
     def _boom(**kwargs):
         raise AssertionError("evaluate_dual_signal reached the write gate")
@@ -537,7 +537,7 @@ def test_write_gate_never_calls_the_dual_signal_gate(hermes_home, monkeypatch):
 
 def test_tag_for_write_subsystem_maps_both_subsystems():
     from tools.action_tags import ActionTag, tag_for_write_subsystem
-    from tools import write_approval as wa
+    from approval import write_approval as wa
     assert tag_for_write_subsystem(wa.MEMORY) is ActionTag.MEMORY_WRITE
     assert tag_for_write_subsystem(wa.SKILLS) is ActionTag.SKILL_WRITE
     assert tag_for_write_subsystem("bogus") is ActionTag.UNTAGGED
@@ -551,19 +551,19 @@ def test_write_tags_are_not_configurable():
 
 
 def test_gate_off_decision_carries_the_tag(hermes_home):
-    from tools import write_approval as wa
+    from approval import write_approval as wa
     assert wa.evaluate_gate(wa.MEMORY).tags == ("memory.write",)
     assert wa.evaluate_gate(wa.SKILLS).tags == ("skill.write",)
 
 
 def test_staged_decision_carries_the_tag(hermes_home):
-    from tools import write_approval as wa
+    from approval import write_approval as wa
     _set_approval("skills", True)
     assert wa.evaluate_gate(wa.SKILLS).tags == ("skill.write",)
 
 
 def test_blocked_decision_carries_the_tag(hermes_home, monkeypatch):
-    from tools import write_approval as wa
+    from approval import write_approval as wa
     _set_approval("memory", True)
     monkeypatch.setattr(wa, "current_origin", lambda: "foreground")
     monkeypatch.setattr(wa, "_prompt_inline_memory_approval", lambda s, d: False)
@@ -573,14 +573,14 @@ def test_blocked_decision_carries_the_tag(hermes_home, monkeypatch):
 
 
 def test_audit_line_fires_only_when_the_gate_is_on(hermes_home, caplog):
-    from tools import write_approval as wa
-    with caplog.at_level("INFO", logger="tools.write_approval"):
+    from approval import write_approval as wa
+    with caplog.at_level("INFO", logger="approval.write_approval"):
         wa.evaluate_gate(wa.MEMORY)          # gate off - no line
     assert not [r for r in caplog.records
                 if "action-tags surface=write_approval" in r.getMessage()]
     _set_approval("skills", True)
     caplog.clear()
-    with caplog.at_level("INFO", logger="tools.write_approval"):
+    with caplog.at_level("INFO", logger="approval.write_approval"):
         wa.evaluate_gate(wa.SKILLS)          # gate on - one line
     lines = [r.getMessage() for r in caplog.records
              if "action-tags surface=write_approval" in r.getMessage()]
