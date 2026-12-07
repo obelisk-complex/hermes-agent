@@ -34,6 +34,39 @@ def _effective_mode() -> str:
 # /approvals tags — dual-signal tag surface (T10 of the dual-signal plan)
 # ---------------------------------------------------------------------------
 
+def _get_auto_approve_tags() -> frozenset:
+    """Read ``approvals.auto_approve_tags`` as a validated frozenset (T4, G13).
+
+    Ported from tools.approval_context (moved to approval.context upstream, which dropped it).
+    """
+    import logging
+    logger = logging.getLogger(__name__)
+    try:
+        from hermes_cli.config import load_config
+        config = (load_config().get("approvals") or {})
+        from tools.action_tags import CONFIGURABLE_TAGS
+        value = config.get("auto_approve_tags", [])
+        if not isinstance(value, list):
+            return frozenset()
+        kept = [e for e in value if isinstance(e, str) and e in CONFIGURABLE_TAGS]
+        return frozenset(kept)
+    except Exception as exc:
+        logger.warning("Failed to read approvals.auto_approve_tags: %s", exc)
+        return frozenset()
+
+
+def _get_auto_approve_mode() -> str:
+    """Read ``approvals.auto_approve`` mode (ported from tools.approval_context)."""
+    import logging
+    logger = logging.getLogger(__name__)
+    try:
+        from hermes_cli.config import load_config
+        value = (load_config().get("approvals") or {}).get("auto_approve", "legacy")
+        return value if isinstance(value, str) else "legacy"
+    except Exception:
+        return "legacy"
+
+
 def _tags_listing_lines() -> list[str]:
     """Listing body: every tag with nature, enabled state, and class.
 
@@ -47,7 +80,6 @@ def _tags_listing_lines() -> list[str]:
         NOT_WIRED,
         ActionTag,
     )
-    from tools.approval_context import _get_auto_approve_tags
 
     enabled = _get_auto_approve_tags()
     lines: list[str] = []
@@ -105,7 +137,6 @@ def _tag_dependency_warnings() -> list[str]:
 def _get_auto_approve_mode_for_listing() -> str:
     """Safe read of approvals.auto_approve for the listing header (never raises)."""
     try:
-        from tools.approval_context import _get_auto_approve_mode
         return _get_auto_approve_mode()
     except Exception:
         return "legacy"
@@ -138,7 +169,6 @@ def run_approval_tags_command(args: Optional[str]) -> ApprovalModeResult:
     mirroring ``save_permanent_allowlist`` — NOT ``set_config_value`` (which cannot write lists).
     """
     from tools.action_tags import CONFIGURABLE_TAGS
-    from tools.approval_context import _get_auto_approve_tags
 
     effective_mode = _effective_mode()
     current = _get_auto_approve_tags()

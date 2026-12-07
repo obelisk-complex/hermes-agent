@@ -28,7 +28,7 @@ from tools.action_tags import (
 
 def _live_dangerous_descriptions():
     """Extract the canonical description strings from approval.py's table."""
-    src = open("tools/approval.py", encoding="utf-8").read()
+    src = open("approval/detection/patterns.py", encoding="utf-8").read()
     tree = ast.parse(src)
     descs = []
     for node in tree.body:
@@ -104,7 +104,7 @@ class TestHermesConfigDetection:
         # entry is what does the detecting — has to patch them where the function
         # looks them up. Patching the facade's re-exported copies changes nothing
         # and the control silently cannot fail.
-        import tools.approval_detection as detection_module
+        import approval.detection.patterns as detection_module
         self._module = detection_module
 
     @pytest.mark.parametrize("cmd", [
@@ -155,7 +155,7 @@ class TestHermesConfigDetection:
 class TestConfigWriteOverride:
     @pytest.fixture(autouse=True)
     def _import(self):
-        import tools.approval as approval_module
+        import approval.gate as approval_module
         self._module = approval_module
 
     def _resolve(self, pattern_key, command, is_tirith=False):
@@ -230,6 +230,6 @@ class TestConfigWriteOverride:
 
     def test_resolve_is_total(self):
         """G13: a malformed warnings entry must not raise — UNTAGGED fallback."""
-        import tools.approval as approval_module
+        import approval.gate as approval_module
         tags = approval_module._resolve_tags([("x", "y", False)], "ok")
         assert tags == frozenset({ActionTag.UNTAGGED})

@@ -59,7 +59,7 @@ async def test_gateway_rejects_non_admin_persistent_approval_change():
 @pytest.mark.asyncio
 async def test_gateway_tags_dispatch_round_trips_as_list(tmp_path, monkeypatch):
     """G11: the gateway /approvals tags surface writes a list and reads back."""
-    from tools.approval import _get_auto_approve_tags
+    from hermes_cli.approval_mode import _get_auto_approve_tags
 
     home = tmp_path / "home"
     home.mkdir()

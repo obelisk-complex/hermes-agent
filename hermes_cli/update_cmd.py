@@ -226,11 +226,10 @@ _UPDATE_CRITICAL_FILES = (
     "hermes_cli/plugins_cmd_toggle.py", "hermes_cli/pt_input_extras.py",
     "hermes_cli/update_cmd.py",
     "tools/action_tags.py", "tools/approval.py", "tools/approval_context.py",
-    "tools/approval_detection.py", "tools/approval_prompt.py", "tools/approval_smart.py",
-    "tools/auto_approval.py", "tools/delegate_tool_config.py", "tools/delegate_tool_progress.py",
-    "tools/image_generation_tool.py", "tools/kanban_tools.py", "tools/mcp_tool.py",
-    "tools/mcp_tool_handlers.py", "tools/mcp_tool_sampling.py", "tools/mcp_tool_server_run.py",
-    "tools/write_approval.py",
+    "tools/image_generation_tool.py", "tools/kanban_tools.py", "tools/action_tags.py",
+    "tools/auto_approval.py", "tools/write_approval.py",
+    "approval/detection/patterns.py", "approval/smart.py",
+    "agent/subagents/config.py", "agent/subagents/progress.py",
     "tui_gateway/server.py", "tui_gateway/slash_worker.py")
 
 

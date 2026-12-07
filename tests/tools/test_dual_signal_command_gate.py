@@ -21,10 +21,10 @@ import pytest
 # tools.approval_context and the guardian LLM call in tools.approval_smart. Patch each name on
 # the module that DEFINES it — both are resolved as module globals at call time, so a patch
 # there reaches every consumer, including the ones tools.approval calls through.
-import tools.approval as approval_module
-from tools import approval_context
-from tools import approval_smart
-from tools.approval import (
+import approval.gate as approval_module
+from approval import context as approval_context
+from approval import smart as approval_smart
+from approval.gate import (
     _manual_gate_scope,
     check_all_command_guards,
     check_execute_code_guard,
