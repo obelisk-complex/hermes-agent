@@ -33,6 +33,7 @@ from approval.context import (
 from approval.detection.patterns import (
     _SCAN_INCOMPLETE_DESCRIPTION, _approval_key_aliases, _check_sudo_stdin_guard, detect_content_rule_keys,
     detect_dangerous_command, detect_hardline_command, hardline_scan_incomplete, SMART_MANUAL_ONLY_DESCRIPTIONS,
+    _resolve_tags,
 )
 from approval.detection.remote_vcs import detect_remote_writes
 from approval.floors import (
@@ -1724,17 +1725,17 @@ def _with_action_tags(result: dict, tags: list) -> dict:
 
 
 def _resolve_tags_from_command(command: str) -> list:
-    """Resolve action tags for a command via the detection patterns."""
-    try:
-        from approval.detection.patterns import _tag_for_key, detect_dangerous_command
-        result = detect_dangerous_command(command)
-        if result:
-            key = result.get("pattern_key", "")
-            tag = _tag_for_key(key) if key else None
-            return [tag] if tag else []
-    except Exception:
-        pass
-    return []
+    """Resolve action tags for a command via the detection patterns (fork dual-signal)."""
+    result = detect_dangerous_command(command)
+    if not result:
+        return []
+    # detect_dangerous_command returns (is_dangerous, pattern_key, description)
+    if isinstance(result, tuple) and len(result) >= 3:
+        _dangerous, key, desc = result[0], result[1], result[2]
+        is_tirith = False
+    else:
+        key, desc, is_tirith = str(result), str(result), False
+    return list(_resolve_tags([(key, desc, is_tirith)], command))
 
 
 def _observe_surface_tags(surface: str, pattern_key: str, tags: list):
