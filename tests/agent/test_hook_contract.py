@@ -22,8 +22,8 @@ _ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", ".."))
 # (relative file, hook name, kwargs the plugin reads off that hook)
 _CONTRACTS = [
     ("hermes_cli/plugins.py",      "pre_tool_call",  ["tool_name", "args"]),
-    ("model_tools.py",             "post_tool_call", ["tool_name", "result"]),
-    ("tools/delegate_tool_results.py", "subagent_stop",
+    ("tools/calls.py",             "post_tool_call", ["tool_name", "result"]),
+    ("agent/subagents/results.py", "subagent_stop",
      ["parent_session_id", "child_session_id", "child_summary", "child_status"]),
     ("hermes_cli/plugins.py",      "pre_verify",     ["final_response", "session_id", "attempt"]),
 ]

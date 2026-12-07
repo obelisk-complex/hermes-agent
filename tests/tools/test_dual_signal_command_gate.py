@@ -18,13 +18,13 @@ from unittest.mock import patch
 import pytest
 
 # tools.approval owns the session state and the guard entry points; the config readers live in
-# tools.approval_context and the guardian LLM call in tools.approval_smart. Patch each name on
+# approval.context and the guardian LLM call in approval.smart. Patch each name on
 # the module that DEFINES it — both are resolved as module globals at call time, so a patch
 # there reaches every consumer, including the ones tools.approval calls through.
-import tools.approval as approval_module
-from tools import approval_context
-from tools import approval_smart
-from tools.approval import (
+import approval.gate as approval_module
+from approval import context as approval_context
+from approval import smart as approval_smart
+from approval.gate import (
     _manual_gate_scope,
     check_all_command_guards,
     check_execute_code_guard,
@@ -33,7 +33,7 @@ from tools.approval import (
     session_has_open_human_decision,
     submit_pending,
 )
-from tools.approval_context import set_current_session_key
+from approval.context import set_current_session_key
 
 
 @pytest.fixture(autouse=True)
@@ -238,7 +238,7 @@ class TestBarrierPrimitives:
         """Control 9: /approve resolution also settles the no-notify record."""
         set_current_session_key("sess-r")
         submit_pending("sess-r", {"command": "x"})
-        from tools.approval_gateway_wait import _ApprovalEntry
+        from approval.gateway_wait import _ApprovalEntry
         entry = _ApprovalEntry({"command": "x"})
         with approval_module._lock:
             approval_module._gateway_queues.setdefault("sess-r", []).append(entry)

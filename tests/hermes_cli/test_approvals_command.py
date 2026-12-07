@@ -69,7 +69,7 @@ def _isolate_config(monkeypatch, home):
 def test_tags_round_trip_writes_a_list(tmp_path, monkeypatch):
     """G11: enable/disable round-trips and the value reads back as a LIST."""
     from hermes_cli.approval_mode import run_approval_tags_command
-    from tools.approval import _get_auto_approve_tags
+    from hermes_cli.approval_mode import _get_auto_approve_tags
 
     home = tmp_path / "home"
     home.mkdir()
@@ -93,7 +93,7 @@ def test_tags_round_trip_writes_a_list(tmp_path, monkeypatch):
 
 def test_tags_reject_non_configurable_without_writing(tmp_path, monkeypatch):
     from hermes_cli.approval_mode import run_approval_tags_command
-    from tools.approval import _get_auto_approve_tags
+    from hermes_cli.approval_mode import _get_auto_approve_tags
 
     home = tmp_path / "home"
     home.mkdir()

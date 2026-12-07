@@ -12,22 +12,22 @@ import os
 
 import pytest
 
-import tools.approval as approval_module
-from tools import approval_context
-from tools import approval_prompt
+import approval.gate as approval_module
+from approval import context as approval_context
+from approval import prompt as approval_prompt
 from tools.action_tags import CONFIGURABLE_TAGS
-from tools.approval import (
+from approval.gate import (
     check_execute_code_guard,
     request_tool_approval,
 )
-from tools.approval_prompt import request_elicitation_consent
+from approval.prompt import request_elicitation_consent
 
 ALL_CONFIGURABLE = tuple(sorted(CONFIGURABLE_TAGS))
 
-# The Sep 2026 decomposition split these surfaces across three modules: tools.approval owns the
-# session state and the two gate entry points, tools.approval_context the contextvars and config
-# readers, tools.approval_prompt the CLI prompt and the elicitation gate. Some names are imported
-# by value into tools.approval and some are called through the defining module, so patching a
+# The Sep 2026 decomposition split these surfaces across three modules: approval.gate owns the
+# session state and the two gate entry points, approval.gate_context the contextvars and config
+# readers, approval.prompt the CLI prompt and the elicitation gate. Some names are imported
+# by value into approval.gate and some are called through the defining module, so patching a
 # single target would silently miss one of the two surfaces under test here.
 _PATCH_MODULES = (approval_module, approval_context, approval_prompt)
 
@@ -170,7 +170,7 @@ class TestApprovalGateTags:
         _patch(monkeypatch, "_is_interactive_cli", lambda: True)
         _patch(monkeypatch, "_is_gateway_approval_context", lambda: False)
         _patch(monkeypatch, "prompt_dangerous_approval", lambda *a, **k: "deny")
-        with caplog.at_level("INFO", logger="tools.approval"):
+        with caplog.at_level("INFO", logger="approval.gate"):
             request_tool_approval("terminal", "curl PUT", rule_key="ext")
         lines = [r.getMessage() for r in caplog.records
                  if "action-tags surface=approval_gate" in r.getMessage()]
@@ -239,7 +239,7 @@ class TestElicitationTags:
         _set_config(monkeypatch)
         _patch(monkeypatch, "_is_gateway_approval_context", lambda: False)
         _patch(monkeypatch, "prompt_dangerous_approval", lambda *a, **k: "once")
-        with caplog.at_level("INFO", logger="tools.approval"):
+        with caplog.at_level("INFO", logger="approval.gate"):
             assert request_elicitation_consent("confirm?", "server asks") == "accept"
         lines = [r.getMessage() for r in caplog.records
                  if "action-tags surface=mcp_elicitation" in r.getMessage()]
@@ -377,7 +377,7 @@ class TestExecuteCodeTags:
         _set_config(monkeypatch)
         _patch(monkeypatch, "_is_gateway_approval_context", lambda: False)
         _patch(monkeypatch, "_is_cron_approval_context", lambda: False)
-        with caplog.at_level("INFO", logger="tools.approval"):
+        with caplog.at_level("INFO", logger="approval.gate"):
             check_execute_code_guard("print(1)", "local")
         lines = [r.getMessage() for r in caplog.records
                  if "action-tags surface=execute_code_guard" in r.getMessage()]

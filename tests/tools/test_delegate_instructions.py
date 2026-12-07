@@ -8,7 +8,7 @@ This asserts against the prompt `_build_child_system_prompt` actually BUILDS,
 not against the text of the file that defines it. The previous version grepped
 `tools/delegate_tool.py` for the literal strings, which had two failure modes it
 could not see: upstream's September 2026 decomposition moved the function to
-`tools/delegate_tool_progress.py` (the grep would have read a file that no
+`agent/subagents/progress.py` (the grep would have read a file that no
 longer contains the prompt at all), and a hoisted-to-constant refactor can leave
 every string present in the source while nothing appends it to `parts`. Building
 the prompt covers both. Every guarantee the source-grep version made is still
@@ -24,7 +24,7 @@ Runnable two ways:
     python -m pytest tests/tools/test_delegate_instructions.py     # CI
 """
 
-from tools.delegate_tool_progress import _build_child_system_prompt
+from agent.subagents.progress import _build_child_system_prompt
 
 
 def _prompt(role="leaf"):

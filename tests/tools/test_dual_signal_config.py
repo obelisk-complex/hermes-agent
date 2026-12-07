@@ -9,11 +9,11 @@ from unittest.mock import patch
 import pytest
 
 # The normaliser, the getters and their module-level caches all live in
-# tools.approval_context (the config-reader leaf). tools.approval re-exports the
+# approval.context (the config-reader leaf). tools.approval re-exports the
 # three getters, but NOT _last_known_good_auto_approve / _auto_approve_tags_warned:
 # those are module state, and `from X import` copies the binding, so resetting them
 # on the facade would silently miss the caches the getters actually write.
-from tools import approval_context
+from approval import context as approval_context
 from hermes_cli.config import warn_auto_approve_dependencies
 
 

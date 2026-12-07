@@ -131,7 +131,7 @@ class TestRule7AllTagsEnabled:
 # WRITER did not, so deleting either assignment in delegate_tool_config.py left
 # the suite green while silently making every subagent auto-approval look human.
 def test_subagent_approval_callbacks_are_marked_synthetic():
-    from tools.delegate_tool_config import (
+    from agent.subagents.config import (
         _get_subagent_approval_callback, _subagent_auto_approve, _subagent_auto_deny,
     )
 
