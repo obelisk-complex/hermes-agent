@@ -453,16 +453,20 @@ def _get_approval_config() -> dict:
 
 
 def _normalize_auto_approve(value) -> str:
-    """Normalise approvals.auto_approve values to legacy/dual_signal/off."""
+    """Normalise approvals.auto_approve values to legacy/dual_signal/off (fail-closed to off for unknown)."""
     if value is True:
         return "dual_signal"
-    if value is False:
+    if value is False or value is None:
         return "off"
     if isinstance(value, str):
         v = value.strip().lower()
-        if v in ("legacy", "dual_signal", "dual-signal", "off"):
-            return "dual_signal" if v == "dual-signal" else v
-    return "legacy"
+        if v in ("dual_signal", "dual-signal", "yes", "on", "true"):
+            return "dual_signal"
+        if v in ("off", "no", "false", "-"):
+            return "off"
+        if v == "legacy":
+            return "legacy"
+    return "off"
 
 
 def _get_auto_approve_mode() -> str:
