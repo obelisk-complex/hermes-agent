@@ -1375,11 +1375,19 @@ def _run_approval_gate_inner(
 
 
 def _run_approval_gate(*, pattern_key: str, description: str, display_target: str, **kwargs) -> dict:
-    """Fork wrapper: attach resolved action tags to every gate result (dual-signal audit trail)."""
+    """Fork wrapper: attach resolved action tags to gate results (dual-signal audit trail).
+
+    Short-circuit results (yolo, session allowlist) keep their historical shape exactly;
+    only gate-decided results carry ``action_tags``.
+    """
     result = _run_approval_gate_inner(pattern_key=pattern_key, description=description,
                                        display_target=display_target, **kwargs)
-    tags = list(_resolve_tags([(pattern_key, description, False)], display_target))
-    return _with_action_tags(result, tags)
+    # Short-circuits (yolo, session allowlist) return exactly {"approved": True, "message": None}.
+    if set(result.keys()) > {"approved", "message"}:
+        tags = list(_resolve_tags([(pattern_key, description, False)], display_target))
+        _observe_surface_tags("approval_gate", pattern_key, [t.value if hasattr(t, "value") else str(t) for t in tags])
+        return _with_action_tags(result, tags)
+    return result
 
 
 def _should_skip_container_guards(env_type: str, has_host_access: bool = False) -> bool:
@@ -1590,7 +1598,7 @@ def _is_local_viewer_turn() -> bool:
             and _gateway_notify_cb(get_current_session_key()) is not None)
 
 
-def check_execute_code_guard(code: str, env_type: str, has_host_access: bool = False) -> dict:
+def check_execute_code_guard_inner(code: str, env_type: str, has_host_access: bool = False) -> dict:
     """Approve an execute_code script before its child process is spawned.
 
     The script can call ``subprocess``/``os.system``/``ctypes`` directly, none of which pass
@@ -1673,6 +1681,17 @@ _pending: dict = {}
 _pending_at: dict = {}
 _lock = threading.Lock()
 _manual_prompt_depth: dict = {}
+
+
+
+def check_execute_code_guard(code: str, env_type: str, has_host_access: bool = False) -> dict:
+    """Fork wrapper: attach code.exec tag to gate-decided results and emit the audit line."""
+    result = check_execute_code_guard_inner(code, env_type, has_host_access)
+    if set(result.keys()) > {"approved", "message"}:
+        tags = ["code.exec"]
+        _observe_surface_tags("execute_code_guard", "execute_code", tags)
+        return _with_action_tags(result, tags)
+    return result
 
 
 def submit_pending(session_key: str, approval: dict):
@@ -1761,6 +1780,12 @@ def _resolve_tags_from_command(command: str) -> list:
 
 
 def _observe_surface_tags(surface: str, pattern_key: str, tags: list):
-    """Observer hook for surface tags (fork dual-signal)."""
-    logger.debug("surface=%s pattern_key=%s tags=%s", surface, pattern_key, tags)
+    """Observer hook for surface tags (fork dual-signal audit line)."""
+    try:
+        from tools.action_tags import NEVER_AUTO_APPROVABLE, NOT_WIRED
+        auto = "no" if (set(tags) & (NEVER_AUTO_APPROVABLE | NOT_WIRED)) else "yes"
+    except Exception:
+        auto = "yes"
+    logger.info("action-tags surface=%s pattern_key=%s tags=%s auto_approvable=%s",
+                surface, pattern_key, ",".join(str(t) for t in tags), auto)
 

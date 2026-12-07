@@ -228,7 +228,7 @@ _UPDATE_CRITICAL_FILES = (
     "tools/action_tags.py", "tools/approval.py", "tools/approval_context.py",
     "tools/image_generation_tool.py", "tools/kanban_tools.py", "tools/action_tags.py",
     "tools/auto_approval.py", "tools/write_approval.py",
-    "approval/context.py", "approval/gate.py", "approval/detection/patterns.py", "approval/smart.py",
+    "approval/context.py", "approval/gate.py", "approval/write_approval.py", "approval/detection/patterns.py", "approval/smart.py",
     "agent/subagents/config.py", "agent/subagents/progress.py",
     "tui_gateway/server.py", "tui_gateway/slash_worker.py")
 
