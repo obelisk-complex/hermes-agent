@@ -1377,13 +1377,18 @@ def _run_approval_gate_inner(
 def _run_approval_gate(*, pattern_key: str, description: str, display_target: str, **kwargs) -> dict:
     """Fork wrapper: attach resolved action tags to gate results (dual-signal audit trail).
 
-    Short-circuit results (yolo, session allowlist) keep their historical shape exactly;
-    only gate-decided results carry ``action_tags``.
+    Yolo/off and session-allowlist short-circuits keep their historical shape; every other
+    outcome carries ``action_tags`` and emits the audit line.
     """
+    # Replicate the two pre-gate short-circuits so their results keep the historical shape.
+    _sc = _yolo_active() or approval_context._get_approval_mode() == "off"
+    if not _sc:
+        _sk = get_current_session_key()
+        _sc = is_approved(_sk, pattern_key)
     result = _run_approval_gate_inner(pattern_key=pattern_key, description=description,
                                        display_target=display_target, **kwargs)
-    # Short-circuits (yolo, session allowlist) return exactly {"approved": True, "message": None}.
-    if set(result.keys()) > {"approved", "message"}:
+    is_short_circuit = _sc
+    if not is_short_circuit:
         tags = list(_resolve_tags([(pattern_key, description, False)], display_target))
         _observe_surface_tags("approval_gate", pattern_key, [t.value if hasattr(t, "value") else str(t) for t in tags])
         return _with_action_tags(result, tags)
@@ -1686,8 +1691,12 @@ _manual_prompt_depth: dict = {}
 
 def check_execute_code_guard(code: str, env_type: str, has_host_access: bool = False) -> dict:
     """Fork wrapper: attach code.exec tag to gate-decided results and emit the audit line."""
+    # Replicate the pre-gate bypasses so their results stay untagged.
+    _bypass = _should_skip_container_guards(env_type, has_host_access=has_host_access)
+    if not _bypass:
+        _bypass = _yolo_active() or approval_context._get_approval_mode() == "off"
     result = check_execute_code_guard_inner(code, env_type, has_host_access)
-    if set(result.keys()) > {"approved", "message"}:
+    if not _bypass:
         tags = ["code.exec"]
         _observe_surface_tags("execute_code_guard", "execute_code", tags)
         return _with_action_tags(result, tags)

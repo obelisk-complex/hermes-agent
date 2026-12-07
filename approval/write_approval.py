@@ -164,6 +164,7 @@ class GateDecision:
     blocked: bool = False
     stage: bool = False
     message: str = ""
+    tags: tuple = ()  # fork: dual-signal action tags for the audit line
 
 
 def _slash_review_surface() -> bool:
@@ -206,17 +207,21 @@ def evaluate_gate(subsystem: str, *, inline_summary: str = "", inline_detail: st
     background → stage; gate on + memory + foreground → inline prompt when an interactive channel
     exists, else stage. The gate only ever delays a write, never silently refuses it; ``blocked``
     is produced only when the user actively denies the inline prompt."""
+    _tag = {MEMORY: "memory.write", SKILLS: "skill.write"}.get(subsystem, "")
     if not write_approval_enabled(subsystem):
-        return GateDecision(allow=True)
+        return GateDecision(allow=True, tags=(_tag,) if _tag else ())
+    # Fork: dual-signal audit line, only when the gate is on.
+    if _tag:
+        logger.info("action-tags surface=write_approval subsystem=%s tags=%s", subsystem, _tag)
     # Skills are too big to review inline; a background write runs in a daemon thread with no user.
     if subsystem == SKILLS or current_origin() == "background_review":
-        return _staged(subsystem)
+        return _staged(subsystem, tags=(_tag,) if _tag else ())
     granted = _prompt_inline_memory_approval(inline_summary, inline_detail)
     if granted is None:
-        return _staged(MEMORY)
+        return _staged(MEMORY, tags=(_tag,) if _tag else ())
     if granted:
-        return GateDecision(allow=True)
-    return GateDecision(blocked=True, message="Memory write denied by user. The change was not saved.")
+        return GateDecision(allow=True, tags=(_tag,) if _tag else ())
+    return GateDecision(blocked=True, tags=(_tag,) if _tag else (), message="Memory write denied by user. The change was not saved.")
 
 
 def _prompt_inline_memory_approval(summary: str, detail: str) -> Optional[bool]:

@@ -313,6 +313,8 @@ def request_elicitation_consent(message: str, description: str, *,
     except Exception as exc:  # pragma: no cover -- defensive
         logger.warning("Elicitation consent: session lookup failed: %s", exc)
         return "decline"
+    # Fork: dual-signal audit line for MCP elicitation tags.
+    _a._observe_surface_tags("mcp_elicitation", "mcp_elicitation", ["mcp.tool"])
     # A finite gateway turn (``chat -q`` / ``-z`` over the daemon) has no one to answer: parking the prompt
     # would detach the viewer mid-turn instead of failing closed like the in-process ``-q`` input() path.
     if _ctx._is_single_query_approval_context():
