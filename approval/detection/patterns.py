@@ -8,6 +8,9 @@ import bisect
 import fnmatch
 import functools
 import os
+import logging
+
+logger = logging.getLogger(__name__)
 import re
 import shlex
 import tempfile
@@ -1939,10 +1942,10 @@ def _resolve_tags(warnings, command) -> frozenset:
             if is_tirith:
                 tags.add(ActionTag.SECURITY_SCAN)
                 continue
-            if pattern_key.startswith("tirith:"):
+            if pattern_key and pattern_key.startswith("tirith:"):
                 tags.add(ActionTag.SECURITY_SCAN)
                 continue
-            if pattern_key.startswith("plugin_rule:"):
+            if pattern_key and pattern_key.startswith("plugin_rule:"):
                 tags.add(ActionTag.PLUGIN_RULE)
                 continue
             if pattern_key == "execute_code":

@@ -189,6 +189,8 @@ def resolve_gateway_approval(session_key: str, choice: str,
             if reason:
                 entry.reason = reason
             entry.event.set()
+    if targets:
+        clear_pending(session_key)
     return len(targets)
 
 
@@ -1049,14 +1051,14 @@ def _smart_gate(spec: _GateSpec, command: str, description: str, pattern_key: st
         if verdict != "approve":
             return None
         from tools.auto_approval import evaluate_dual_signal
-        from hermes_cli.approval_mode import _get_auto_approve_mode, _get_auto_approve_tags
+        from approval.context import _get_auto_approve_mode, _get_auto_approve_tags, _get_auto_approve_enabled_by
         return evaluate_dual_signal(
             tags=_resolve_tags_from_command(command),
             author_verdict=True,
             mode=_get_auto_approve_mode(),
             enabled_tags=_get_auto_approve_tags(),
             manual_gate_open=session_has_open_human_decision(session_key),
-            enabled_by="",
+            enabled_by=_get_auto_approve_enabled_by(),
         )
 
     verdict, decision = _smart_verdict(command, description, pattern_key, pattern_keys,
@@ -1068,7 +1070,9 @@ def _smart_gate(spec: _GateSpec, command: str, description: str, pattern_key: st
             return None, False
         _reset_denials(session_key)
         logger.debug(spec.smart_log.format(command=command[:60], description=description, session_key=session_key))
-        return {"approved": True, "message": None, "smart_approved": True, "description": description}, False
+        tags = _resolve_tags_from_command(command)
+        result = {"approved": True, "message": None, "smart_approved": True, "description": description}
+        return _with_action_tags(result, tags), False
     if verdict != "deny":
         return None, False
     _record_denial(session_key)
@@ -1292,7 +1296,7 @@ def _presence(approval_callback=None) -> tuple:
     return approval_callback, is_cli, is_gateway, is_ask
 
 
-def _run_approval_gate(
+def _run_approval_gate_inner(
     *, pattern_key: str, description: str, display_target: str, approval_callback=None,
     subject: str = "", noun: str = "flagged actions",
     advice: str = "Find an alternative approach that avoids this action.",
@@ -1367,6 +1371,15 @@ def _run_approval_gate(
         pattern_keys=pattern_keys or [pattern_key], session_key=session_key,
         approval_callback=approval_callback, is_cli=is_cli, is_gateway=is_gateway, is_ask=is_ask,
     )
+
+
+
+def _run_approval_gate(*, pattern_key: str, description: str, display_target: str, **kwargs) -> dict:
+    """Fork wrapper: attach resolved action tags to every gate result (dual-signal audit trail)."""
+    result = _run_approval_gate_inner(pattern_key=pattern_key, description=description,
+                                       display_target=display_target, **kwargs)
+    tags = list(_resolve_tags([(pattern_key, description, False)], display_target))
+    return _with_action_tags(result, tags)
 
 
 def _should_skip_container_guards(env_type: str, has_host_access: bool = False) -> bool:
@@ -1682,7 +1695,16 @@ def clear_pending(session_key: str) -> bool:
 def session_has_open_human_decision(session_key: str) -> bool:
     """True when a human decision is in flight for this session (head-of-line barrier)."""
     with _lock:
-        if _pending.get(session_key):
+        pend = _pending.get(session_key)
+        if pend:
+            try:
+                from approval.context import _get_approval_timeout
+                age = monotonic() - _pending_at.get(session_key, monotonic())
+                if age <= _get_approval_timeout():
+                    return True
+            except Exception:
+                return True
+        if _gateway_queues.get(session_key):
             return True
         return _manual_prompt_depth.get(session_key, 0) > 0
 
@@ -1720,7 +1742,7 @@ def _with_action_tags(result: dict, tags: list) -> dict:
     """Attach action tags to a gate result (fork dual-signal observability)."""
     if tags:
         result = dict(result)
-        result["action_tags"] = list(tags)
+        result["action_tags"] = [t.value if hasattr(t, "value") else str(t) for t in tags]
     return result
 
 

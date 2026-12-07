@@ -238,7 +238,7 @@ class TestBarrierPrimitives:
         """Control 9: /approve resolution also settles the no-notify record."""
         set_current_session_key("sess-r")
         submit_pending("sess-r", {"command": "x"})
-        from tools.approval_gateway_wait import _ApprovalEntry
+        from approval.gateway_wait import _ApprovalEntry
         entry = _ApprovalEntry({"command": "x"})
         with approval_module._lock:
             approval_module._gateway_queues.setdefault("sess-r", []).append(entry)
